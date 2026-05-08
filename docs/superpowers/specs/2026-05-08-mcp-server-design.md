@@ -9,37 +9,44 @@
 
 Add a Model Context Protocol (MCP) server mode to `ical` so Claude Desktop, Claude Code, Codex, and other MCP-aware clients can drive the user's macOS Calendar through the same EventKit-backed engine the CLI already uses. One binary, no extra processes, no new dependencies on AppleScript or external services.
 
-The deliverable is a new entry point — `ical --mcp` — that runs an MCP server over stdio for the lifetime of the process and exposes the full set of calendar capabilities currently available via the CLI.
+The deliverable is a new entry point — `ical mcp` — that runs an MCP server over stdio for the lifetime of the process and exposes the full set of calendar capabilities currently available via the CLI. A `--print-config` helper flag emits a ready-to-paste JSON snippet for client config files.
 
 ## Non-Goals
 
 - HTTP, SSE, or WebSocket transports (stdio only for v1).
 - A separate daemon, launchd plist, or background service. The server starts on demand from the calling client and exits when stdin closes.
 - Auth, multi-tenant access, or sandboxing. The server runs as the user, with the same EventKit permissions the CLI already requires.
-- An install helper for client config files. Users wire `--mcp` into their client themselves.
+- Writing or modifying client config files on the user's behalf. The `--print-config` flag emits JSON to stdout for the user to paste; we never touch `claude_desktop_config.json` or its peers.
 
 ## Invocation
 
-`ical --mcp` is a top-level boolean flag on the root command. When set, the rest of cobra's normal command dispatch is bypassed and `runMCP(ctx)` takes over the process. Other persistent flags still apply where meaningful:
+`ical mcp` is a new top-level cobra subcommand registered alongside `list`, `add`, etc. Without flags it starts the stdio MCP server and runs until stdin closes.
+
+Flags on the subcommand:
 
 - `--read-only` — disables every tool that mutates state (create, update, delete, import, calendar create/update/delete). Read tools remain.
 - `--log-file <path>` — append diagnostic logs to this file. Without it, logs go to stderr.
-- `--no-color` — irrelevant in MCP mode (no TTY), silently ignored.
-- `-o / --output` — irrelevant in MCP mode, silently ignored.
+- `--print-config` — print a ready-to-paste JSON config snippet to stdout and exit 0 *without* starting the server. The snippet uses `os.Executable()` to fill in the absolute path of the running binary. Output is the standard `mcpServers` shape understood by Claude Desktop, Claude Code, Codex, and most other MCP clients.
 
-Background update check is skipped automatically when `--mcp` is set (same code path as `--output json` / piped stdout).
+Persistent root flags `--no-color` and `-o / --output` are silently ignored when the server is running (no TTY, stdout reserved for JSON-RPC). The background update check is skipped automatically for `ical mcp` (same code path that already excludes `--output json` and piped stdout).
 
-A typical Claude Desktop config:
+A typical client config — exactly what `--print-config` emits:
 
 ```json
 {
   "mcpServers": {
     "ical": {
-      "command": "/usr/local/bin/ical",
-      "args": ["--mcp"]
+      "command": "/Users/you/go/bin/ical",
+      "args": ["mcp"]
     }
   }
 }
+```
+
+Users pipe to `pbcopy` or merge into their existing config:
+
+```bash
+ical mcp --print-config | pbcopy
 ```
 
 ## Transport & Library
@@ -82,8 +89,8 @@ The "alerts as natural-language offset" + "recurrence as structured object" shap
 ```
 ical/
 ├── cmd/ical/commands/
-│   └── root.go              # adds --mcp / --read-only / --log-file flags;
-│                            #   PersistentPreRun routes to mcp.Run(ctx, opts)
+│   └── mcp.go               # NEW — `ical mcp` subcommand, flags, --print-config,
+│                            #   calls mcp.Run(ctx, opts)
 └── internal/
     ├── calclient/           # NEW — narrow interface over go-eventkit (test seam)
     │   ├── client.go        # Client interface + New() returning real impl
@@ -172,7 +179,7 @@ Permission denial gets a special-cased message: *"ical needs Calendar access. Op
 - Default: stderr, structured (one JSON object per line). Levels: `debug`, `info`, `warn`, `error`.
 - `--log-file <path>`: append to file in same format.
 - Each request logs: tool name, arg keys (not values — privacy), duration, outcome.
-- **stdout is sacred.** No `fmt.Println`, no panics that escape to stdout, nothing. The PersistentPreRun that handles `--mcp` redirects `log.Default()` to stderr before anything else runs.
+- **stdout is sacred.** No `fmt.Println`, no panics that escape to stdout, nothing. The `mcp` subcommand's RunE redirects `log.Default()` to stderr before any other code runs. `--print-config` is the only path that intentionally writes to stdout — and it never starts the server.
 
 ## Read-Only Mode
 
@@ -196,9 +203,9 @@ Manual smoke test as a release gate: connect Claude Desktop, run `list_events` a
 
 ## Documentation
 
-- `README.md` gets a new "MCP server" section: one-line invocation, the Claude Desktop JSON snippet, a list of tools.
+- `README.md` gets a new "MCP server" section: `ical mcp --print-config | pbcopy`, where to paste it, a list of tools.
 - `website/content/docs/` gets a new `mcp.md` page with the same content plus a longer tool reference.
-- `CLAUDE.md` "Architecture Rules" gains: *"MCP mode is a separate process entry point. All tool handlers go through `internal/calclient.Client`, never `calendar.New()` directly. Stdout is reserved for the JSON-RPC channel — log to stderr or a file."*
+- `CLAUDE.md` "Architecture Rules" gains: *"`ical mcp` is a separate command surface. All tool handlers go through `internal/calclient.Client`, never `calendar.New()` directly. Stdout in MCP server mode is reserved for the JSON-RPC channel — log to stderr or a file. `--print-config` is the only path that prints to stdout from `ical mcp`."*
 
 ## Risks & Open Questions
 
@@ -212,4 +219,4 @@ Manual smoke test as a release gate: connect Claude Desktop, run `list_events` a
 - Resources / prompts / sampling APIs (only tools for v1).
 - A `tail -f`-able event subscription tool.
 - Permissions onboarding helper.
-- Bundling MCP-client setup into `ical skills install`.
+- Writing client config files directly (we print only — users paste). Bundling MCP-client setup into `ical skills install` stays out.
