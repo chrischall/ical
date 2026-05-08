@@ -7,6 +7,7 @@ import (
 
 	"github.com/BRO3886/go-eventkit/calendar"
 	"github.com/BRO3886/go-eventkit/dateparser"
+	"github.com/BRO3886/ical/internal/calfilter"
 	"github.com/BRO3886/ical/internal/ui"
 	"github.com/spf13/cobra"
 )
@@ -45,7 +46,7 @@ var searchCmd = &cobra.Command{
 			if err != nil {
 				return fmt.Errorf("invalid --to date: %w", err)
 			}
-			to = endOfDayIfMidnight(t)
+			to = calfilter.EndOfDayIfMidnight(t)
 		}
 
 		client, err := calendar.New()
@@ -54,7 +55,7 @@ var searchCmd = &cobra.Command{
 		}
 
 		opts := []calendar.ListOption{calendar.WithSearch(query)}
-		normalized := normalizeCalendarNames(searchCalendars)
+		normalized := calfilter.NormalizeCalendarNames(searchCalendars)
 		if len(normalized) == 1 {
 			opts = append(opts, calendar.WithCalendar(normalized[0]))
 		} else if len(normalized) > 1 {
@@ -69,7 +70,7 @@ var searchCmd = &cobra.Command{
 		if searchAttendee != "" {
 			filtered := make([]calendar.Event, 0, len(events))
 			for _, e := range events {
-				if attendeeMatches(e, searchAttendee) {
+				if calfilter.AttendeeMatches(e, searchAttendee) {
 					filtered = append(filtered, e)
 				}
 			}
@@ -77,7 +78,7 @@ var searchCmd = &cobra.Command{
 		}
 
 		if searchNoRecurring {
-			events = filterRecurring(events)
+			events = calfilter.FilterRecurring(events)
 		}
 
 		if searchLimit > 0 && len(events) > searchLimit {

@@ -7,8 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/BRO3886/go-eventkit/dateparser"
 	"github.com/BRO3886/go-eventkit/calendar"
+	"github.com/BRO3886/go-eventkit/dateparser"
+	"github.com/BRO3886/ical/internal/calfilter"
 	"github.com/charmbracelet/huh"
 	"github.com/fatih/color"
 	"github.com/spf13/cobra"
@@ -180,7 +181,7 @@ func init() {
 func pickEvent(client *calendar.Client, fromStr, toStr string, days int) (*calendar.Event, error) {
 	now := time.Now()
 
-	from := startOfDay(now)
+	from := calfilter.StartOfDay(now)
 	if fromStr != "" {
 		t, err := dateparser.ParseDate(fromStr)
 		if err != nil {
@@ -195,7 +196,7 @@ func pickEvent(client *calendar.Client, fromStr, toStr string, days int) (*calen
 		if err != nil {
 			return nil, fmt.Errorf("invalid --to date: %w", err)
 		}
-		to = endOfDayIfMidnight(t)
+		to = calfilter.EndOfDayIfMidnight(t)
 	}
 
 	events, err := client.Events(from, to)

@@ -5,9 +5,10 @@ import (
 	"os"
 	"time"
 
-	"github.com/BRO3886/ical/internal/export"
-	"github.com/BRO3886/go-eventkit/dateparser"
 	"github.com/BRO3886/go-eventkit/calendar"
+	"github.com/BRO3886/go-eventkit/dateparser"
+	"github.com/BRO3886/ical/internal/calfilter"
+	"github.com/BRO3886/ical/internal/export"
 	"github.com/spf13/cobra"
 )
 
@@ -40,7 +41,7 @@ var exportCmd = &cobra.Command{
 			if err != nil {
 				return fmt.Errorf("invalid --to date: %w", err)
 			}
-			to = endOfDayIfMidnight(t)
+			to = calfilter.EndOfDayIfMidnight(t)
 		}
 
 		client, err := calendar.New()
@@ -49,7 +50,7 @@ var exportCmd = &cobra.Command{
 		}
 
 		var opts []calendar.ListOption
-		normalized := normalizeCalendarNames(exportCalendars)
+		normalized := calfilter.NormalizeCalendarNames(exportCalendars)
 		if len(normalized) == 1 {
 			opts = append(opts, calendar.WithCalendar(normalized[0]))
 		} else if len(normalized) > 1 {

@@ -3,11 +3,11 @@ package commands
 import (
 	"fmt"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/BRO3886/go-eventkit/calendar"
 	"github.com/BRO3886/go-eventkit/dateparser"
+	"github.com/BRO3886/ical/internal/calfilter"
 	"github.com/BRO3886/ical/internal/ui"
 	"github.com/spf13/cobra"
 )
@@ -34,7 +34,7 @@ var listCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		now := time.Now()
 
-		from := startOfDay(now)
+		from := calfilter.StartOfDay(now)
 		if listFrom != "" {
 			t, err := dateparser.ParseDate(listFrom)
 			if err != nil {
@@ -49,7 +49,7 @@ var listCmd = &cobra.Command{
 			if err != nil {
 				return fmt.Errorf("invalid --to date: %w", err)
 			}
-			to = endOfDayIfMidnight(t)
+			to = calfilter.EndOfDayIfMidnight(t)
 		}
 
 		return listEvents(from, to)
@@ -94,16 +94,16 @@ func listEvents(from, to time.Time) error {
 		events = filtered
 	}
 
-	events = filterExcludedCalendars(events, listExcludeCalendar)
+	events = calfilter.FilterExcludedCalendars(events, listExcludeCalendar)
 
 	if listNoRecurring {
-		events = filterRecurring(events)
+		events = calfilter.FilterRecurring(events)
 	}
 
 	if listAttendee != "" {
 		filtered := make([]calendar.Event, 0, len(events))
 		for _, e := range events {
-			if attendeeMatches(e, listAttendee) {
+			if calfilter.AttendeeMatches(e, listAttendee) {
 				filtered = append(filtered, e)
 			}
 		}
@@ -122,7 +122,7 @@ func listEvents(from, to time.Time) error {
 
 func buildListOptions() []calendar.ListOption {
 	var opts []calendar.ListOption
-	normalized := normalizeCalendarNames(listCalendars)
+	normalized := calfilter.NormalizeCalendarNames(listCalendars)
 	if len(normalized) == 1 {
 		opts = append(opts, calendar.WithCalendar(normalized[0]))
 	} else if len(normalized) > 1 {
@@ -158,132 +158,3 @@ func sortEvents(events []calendar.Event, sortBy string) {
 	}
 }
 
-// normalizeCalendarName trims surrounding whitespace and lowercases so
-// --exclude-calendar matches regardless of accidental padding or casing.
-func normalizeCalendarName(s string) string {
-	return strings.ToLower(strings.TrimSpace(s))
-}
-
-// filterRecurring returns only the non-recurring events. The input slice
-// is returned as-is when nothing needs to be dropped so the common case
-// (no recurring events at all) avoids an allocation.
-func filterRecurring(events []calendar.Event) []calendar.Event {
-	if len(events) == 0 {
-		return events
-	}
-	hasRecurring := false
-	for _, e := range events {
-		if e.Recurring {
-			hasRecurring = true
-			break
-		}
-	}
-	if !hasRecurring {
-		return events
-	}
-	filtered := make([]calendar.Event, 0, len(events))
-	for _, e := range events {
-		if !e.Recurring {
-			filtered = append(filtered, e)
-		}
-	}
-	return filtered
-}
-
-// filterExcludedCalendars drops events whose calendar name matches any
-// of the user-supplied names after normalization. Exclude entries that
-// normalize to the empty string are ignored so a whitespace-only flag
-// value cannot silently filter events with an empty Calendar field.
-func filterExcludedCalendars(events []calendar.Event, exclude []string) []calendar.Event {
-	if len(exclude) == 0 {
-		return events
-	}
-	excluded := make(map[string]bool, len(exclude))
-	for _, c := range exclude {
-		normalized := normalizeCalendarName(c)
-		if normalized == "" {
-			continue
-		}
-		excluded[normalized] = true
-	}
-	if len(excluded) == 0 {
-		return events
-	}
-	filtered := make([]calendar.Event, 0, len(events))
-	for _, e := range events {
-		if !excluded[normalizeCalendarName(e.Calendar)] {
-			filtered = append(filtered, e)
-		}
-	}
-	return filtered
-}
-
-func normalizeCalendarNames(names []string) []string {
-	var out []string
-	for _, n := range names {
-		if norm := normalizeCalendarName(n); norm != "" {
-			out = append(out, norm)
-		}
-	}
-	return out
-}
-
-func filterIncludedCalendars(events []calendar.Event, include []string) []calendar.Event {
-	if len(include) == 0 {
-		return events
-	}
-	included := make(map[string]bool, len(include))
-	for _, c := range include {
-		normalized := normalizeCalendarName(c)
-		if normalized == "" {
-			continue
-		}
-		included[normalized] = true
-	}
-	if len(included) == 0 {
-		return events
-	}
-	filtered := make([]calendar.Event, 0, len(events))
-	for _, e := range events {
-		if included[normalizeCalendarName(e.Calendar)] {
-			filtered = append(filtered, e)
-		}
-	}
-	return filtered
-}
-
-func startOfDay(t time.Time) time.Time {
-	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location())
-}
-
-// endOfDayIfMidnight bumps a midnight time to 23:59:59 so that --to "feb 12"
-// means "through the end of Feb 12" rather than "up to the start of Feb 12".
-// If the time has an explicit hour/minute (not midnight), it's left as-is.
-func endOfDayIfMidnight(t time.Time) time.Time {
-	if t.Hour() == 0 && t.Minute() == 0 && t.Second() == 0 {
-		return time.Date(t.Year(), t.Month(), t.Day(), 23, 59, 59, 0, t.Location())
-	}
-	return t
-}
-
-// attendeeMatches returns true if any attendee name/email or the organizer
-// contains the query as a case-insensitive substring. Whitespace around the
-// query is trimmed so shell-quoted inputs like " alice" still match.
-func attendeeMatches(e calendar.Event, query string) bool {
-	q := strings.ToLower(strings.TrimSpace(query))
-	if q == "" {
-		return false
-	}
-	for _, att := range e.Attendees {
-		if strings.Contains(strings.ToLower(att.Name), q) {
-			return true
-		}
-		if strings.Contains(strings.ToLower(att.Email), q) {
-			return true
-		}
-	}
-	if e.Organizer != "" && strings.Contains(strings.ToLower(e.Organizer), q) {
-		return true
-	}
-	return false
-}
