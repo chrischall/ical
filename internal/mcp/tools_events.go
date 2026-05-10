@@ -14,16 +14,20 @@ import (
 )
 
 func (s *Server) registerEventReadTools() {
-	mcpsdk.AddTool(s.sdk, &mcpsdk.Tool{
-		Name: "list_events",
-		Description: "List calendar events in a date range with optional filters. " +
-			"Defaults: from=start of today, to=from+7 days. Use exclude_recurring=true to skip recurring events.",
-	}, s.handleListEvents)
+	s.registerListEvents()
 	s.registerGetEvent()
 	s.registerSearchEvents()
 	s.registerTodayEvents()
 	s.registerUpcomingEvents()
 	s.registerExportEvents()
+}
+
+func (s *Server) registerListEvents() {
+	mcpsdk.AddTool(s.sdk, &mcpsdk.Tool{
+		Name: "list_events",
+		Description: "List calendar events in a date range with optional filters. " +
+			"Defaults: from=start of today, to=from+7 days. Use exclude_recurring=true to skip recurring events.",
+	}, s.handleListEvents)
 }
 
 func (s *Server) registerGetEvent() {
@@ -176,7 +180,7 @@ func (s *Server) handleUpcomingEvents(ctx context.Context, _ *mcpsdk.CallToolReq
 		days = 7
 	}
 	now := time.Now()
-	from := now
+	from := calfilter.StartOfDay(now)
 	to := calfilter.EndOfDayIfMidnight(calfilter.StartOfDay(now.AddDate(0, 0, days)))
 	events, err := s.cal.Events(from, to)
 	if err != nil {
