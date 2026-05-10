@@ -90,8 +90,7 @@ func (s *Server) registerTools() {
 
 // Stub registration funcs — each task in Phase C/D/E replaces these with real
 // implementations in tools_*.go files.
-func (s *Server) registerCalendarWriteTools() {}
-func (s *Server) registerImportTools()        {}
+func (s *Server) registerImportTools() {}
 
 // okResult builds a successful CallToolResult and returns the typed output.
 // The SDK auto-mirrors Out into both StructuredContent and a TextContent

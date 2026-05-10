@@ -124,3 +124,32 @@ type DeleteEventResult struct {
 	Deleted []string          `json:"deleted"`
 	Failed  map[string]string `json:"failed,omitempty"`
 }
+
+// CreateCalendarArgs is the input for the create_calendar tool.
+type CreateCalendarArgs struct {
+	Name   string `json:"name" jsonschema:"Display name. Required."`
+	Source string `json:"source,omitempty" jsonschema:"Account source (e.g., 'iCloud'). Required by EventKit; defaults are not always available."`
+	Color  string `json:"color,omitempty" jsonschema:"Hex color, e.g. '#FF6961'."`
+}
+
+// UpdateCalendarArgs is the input for the update_calendar tool.
+type UpdateCalendarArgs struct {
+	CalendarID string  `json:"calendar_id" jsonschema:"Calendar identifier. Required."`
+	Name       *string `json:"name,omitempty"`
+	Color      *string `json:"color,omitempty"`
+}
+
+// DeleteCalendarArgs is the input for the delete_calendar tool.
+type DeleteCalendarArgs struct {
+	CalendarID string `json:"calendar_id" jsonschema:"Calendar identifier. Required."`
+}
+
+// CalendarResult wraps a single calendar (used by create_/update_calendar).
+type CalendarResult struct {
+	Calendar CalendarJSON `json:"calendar"`
+}
+
+// DeleteCalendarResult reports the outcome of delete_calendar.
+type DeleteCalendarResult struct {
+	Deleted string `json:"deleted"`
+}

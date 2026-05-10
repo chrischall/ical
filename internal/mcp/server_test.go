@@ -54,8 +54,8 @@ func TestServer_ListTools_Empty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListTools: %v", err)
 	}
-	if got := len(res.Tools); got != 10 {
-		t.Errorf("expected 10 tools registered, got %d", got)
+	if got := len(res.Tools); got != 13 {
+		t.Errorf("expected 13 tools registered, got %d", got)
 	}
 }
 
@@ -370,6 +370,53 @@ func TestDeleteEventTool_Batch(t *testing.T) {
 	res, err := client.CallTool(context.Background(), &mcpsdk.CallToolParams{
 		Name:      "delete_event",
 		Arguments: map[string]any{"event_ids": []string{"a", "b"}},
+	})
+	if err != nil {
+		t.Fatalf("CallTool: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("tool error: %+v", res.Content)
+	}
+}
+
+func TestCreateCalendarTool(t *testing.T) {
+	client, _, cleanup := newTestPair(t, icalmcp.Options{})
+	defer cleanup()
+	res, err := client.CallTool(context.Background(), &mcpsdk.CallToolParams{
+		Name: "create_calendar",
+		Arguments: map[string]any{"name": "Side Project", "source": "iCloud"},
+	})
+	if err != nil {
+		t.Fatalf("CallTool: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("tool error: %+v", res.Content)
+	}
+}
+
+func TestUpdateCalendarTool(t *testing.T) {
+	client, fake, cleanup := newTestPair(t, icalmcp.Options{})
+	defer cleanup()
+	fake.SeedCalendar("Old", "cal-1")
+	res, err := client.CallTool(context.Background(), &mcpsdk.CallToolParams{
+		Name: "update_calendar",
+		Arguments: map[string]any{"calendar_id": "cal-1", "name": "New"},
+	})
+	if err != nil {
+		t.Fatalf("CallTool: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("tool error: %+v", res.Content)
+	}
+}
+
+func TestDeleteCalendarTool(t *testing.T) {
+	client, fake, cleanup := newTestPair(t, icalmcp.Options{})
+	defer cleanup()
+	fake.SeedCalendar("Goner", "cal-1")
+	res, err := client.CallTool(context.Background(), &mcpsdk.CallToolParams{
+		Name: "delete_calendar",
+		Arguments: map[string]any{"calendar_id": "cal-1"},
 	})
 	if err != nil {
 		t.Fatalf("CallTool: %v", err)
