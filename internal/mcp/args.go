@@ -20,3 +20,13 @@ type ListEventsResult struct {
 	Events []EventJSON `json:"events"`
 	Count  int         `json:"count"`
 }
+
+// GetEventArgs is the input for the get_event tool.
+type GetEventArgs struct {
+	EventID string `json:"event_id" jsonschema:"Event identifier (full or partial UUID prefix). Required."`
+}
+
+// GetEventResult wraps a single event.
+type GetEventResult struct {
+	Event EventJSON `json:"event"`
+}

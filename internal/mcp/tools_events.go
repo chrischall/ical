@@ -16,6 +16,25 @@ func (s *Server) registerEventReadTools() {
 		Description: "List calendar events in a date range with optional filters. " +
 			"Defaults: from=start of today, to=from+7 days. Use exclude_recurring=true to skip recurring events.",
 	}, s.handleListEvents)
+	s.registerGetEvent()
+}
+
+func (s *Server) registerGetEvent() {
+	mcpsdk.AddTool(s.sdk, &mcpsdk.Tool{
+		Name:        "get_event",
+		Description: "Fetch a single event by its identifier. Returns 'not_found' if no match.",
+	}, s.handleGetEvent)
+}
+
+func (s *Server) handleGetEvent(ctx context.Context, _ *mcpsdk.CallToolRequest, args GetEventArgs) (*mcpsdk.CallToolResult, GetEventResult, error) {
+	if args.EventID == "" {
+		return errResult[GetEventResult]("invalid_args", "event_id is required")
+	}
+	ev, err := s.cal.Event(args.EventID)
+	if err != nil {
+		return errResult[GetEventResult]("not_found", err.Error())
+	}
+	return okResult(GetEventResult{Event: EventToJSON(*ev)})
 }
 
 func (s *Server) handleListEvents(ctx context.Context, _ *mcpsdk.CallToolRequest, args ListEventsArgs) (*mcpsdk.CallToolResult, ListEventsResult, error) {
