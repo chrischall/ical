@@ -1,0 +1,93 @@
+package mcp
+
+import (
+	"context"
+	"sort"
+
+	"github.com/BRO3886/go-eventkit/calendar"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/BRO3886/ical/internal/calfilter"
+)
+
+func (s *Server) registerEventReadTools() {
+	mcpsdk.AddTool(s.sdk, &mcpsdk.Tool{
+		Name: "list_events",
+		Description: "List calendar events in a date range with optional filters. " +
+			"Defaults: from=start of today, to=from+7 days. Use exclude_recurring=true to skip recurring events.",
+	}, s.handleListEvents)
+}
+
+func (s *Server) handleListEvents(ctx context.Context, _ *mcpsdk.CallToolRequest, args ListEventsArgs) (*mcpsdk.CallToolResult, ListEventsResult, error) {
+	from, to, err := parseRange(args.From, args.To)
+	if err != nil {
+		return errResult[ListEventsResult]("invalid_args", err.Error())
+	}
+
+	opts := buildListOpts(args)
+	events, err := s.cal.Events(from, to, opts...)
+	if err != nil {
+		return errResult[ListEventsResult]("upstream", err.Error())
+	}
+
+	if args.AllDay {
+		filtered := make([]calendar.Event, 0, len(events))
+		for _, e := range events {
+			if e.AllDay {
+				filtered = append(filtered, e)
+			}
+		}
+		events = filtered
+	}
+	events = calfilter.FilterExcludedCalendars(events, args.ExcludeCalendar)
+	if args.ExcludeRecurring {
+		events = calfilter.FilterRecurring(events)
+	}
+	if args.Attendee != "" {
+		filtered := make([]calendar.Event, 0, len(events))
+		for _, e := range events {
+			if calfilter.AttendeeMatches(e, args.Attendee) {
+				filtered = append(filtered, e)
+			}
+		}
+		events = filtered
+	}
+	sortEventsBy(events, args.SortBy)
+	if args.Limit > 0 && len(events) > args.Limit {
+		events = events[:args.Limit]
+	}
+
+	out := ListEventsResult{Events: EventsToJSON(events), Count: len(events)}
+	return okResult(out)
+}
+
+func buildListOpts(args ListEventsArgs) []calendar.ListOption {
+	var opts []calendar.ListOption
+	names := calfilter.NormalizeCalendarNames(args.Calendar)
+	switch {
+	case len(names) == 1:
+		opts = append(opts, calendar.WithCalendar(names[0]))
+	case len(names) > 1:
+		opts = append(opts, calendar.WithCalendars(names))
+	}
+	if args.CalendarID != "" {
+		opts = append(opts, calendar.WithCalendarID(args.CalendarID))
+	}
+	if args.Search != "" {
+		opts = append(opts, calendar.WithSearch(args.Search))
+	}
+	return opts
+}
+
+func sortEventsBy(events []calendar.Event, key string) {
+	switch key {
+	case "end":
+		sort.Slice(events, func(i, j int) bool { return events[i].EndDate.Before(events[j].EndDate) })
+	case "title":
+		sort.Slice(events, func(i, j int) bool { return events[i].Title < events[j].Title })
+	case "calendar":
+		sort.Slice(events, func(i, j int) bool { return events[i].Calendar < events[j].Calendar })
+	default:
+		sort.Slice(events, func(i, j int) bool { return events[i].StartDate.Before(events[j].StartDate) })
+	}
+}

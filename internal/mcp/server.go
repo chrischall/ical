@@ -7,6 +7,7 @@ package mcp
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 
@@ -87,9 +88,26 @@ func (s *Server) registerTools() {
 	s.registerImportTools()
 }
 
-// Stub registration funcs — each task in Phase C/D/E adds the bodies.
-func (s *Server) registerEventReadTools()     {}
+// Stub registration funcs — each task in Phase C/D/E replaces these with real
+// implementations in tools_*.go files.
 func (s *Server) registerEventWriteTools()    {}
 func (s *Server) registerCalendarReadTools()  {}
 func (s *Server) registerCalendarWriteTools() {}
 func (s *Server) registerImportTools()        {}
+
+// okResult builds a successful CallToolResult and returns the typed output.
+// The SDK auto-mirrors Out into both StructuredContent and a TextContent
+// JSON block, so the result itself only needs to be non-nil-and-empty.
+func okResult[Out any](out Out) (*mcpsdk.CallToolResult, Out, error) {
+	return &mcpsdk.CallToolResult{}, out, nil
+}
+
+// errResult is a thin helper for handlers that want to surface a typed
+// failure. The SDK turns the returned error into a CallToolResult with
+// IsError: true and the message as the only content. The code prefix
+// (e.g., "invalid_args", "upstream", "not_found") gives the LLM a
+// stable handle on the failure mode.
+func errResult[Out any](code, msg string) (*mcpsdk.CallToolResult, Out, error) {
+	var zero Out
+	return nil, zero, fmt.Errorf("%s: %s", code, msg)
+}

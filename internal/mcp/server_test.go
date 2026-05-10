@@ -2,8 +2,11 @@ package mcp_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
+	"time"
 
+	"github.com/BRO3886/go-eventkit/calendar"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/BRO3886/ical/internal/calclient"
@@ -51,7 +54,53 @@ func TestServer_ListTools_Empty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListTools: %v", err)
 	}
-	if got := len(res.Tools); got != 0 {
-		t.Errorf("expected 0 tools registered, got %d", got)
+	if got := len(res.Tools); got != 1 {
+		t.Errorf("expected 1 tool registered (list_events), got %d", got)
+	}
+}
+
+func TestListEventsTool_RoundTrip(t *testing.T) {
+	client, fake, cleanup := newTestPair(t, icalmcp.Options{})
+	defer cleanup()
+
+	now := time.Now().UTC()
+	fake.SeedEvent(calendar.Event{
+		ID:        "ev-1",
+		Title:     "Standup",
+		StartDate: now.Add(-time.Hour),
+		EndDate:   now.Add(time.Hour),
+		Calendar:  "Work",
+	})
+
+	res, err := client.CallTool(context.Background(), &mcpsdk.CallToolParams{
+		Name: "list_events",
+		Arguments: map[string]any{
+			"from": now.Add(-2 * time.Hour).Format(time.RFC3339),
+			"to":   now.Add(2 * time.Hour).Format(time.RFC3339),
+		},
+	})
+	if err != nil {
+		t.Fatalf("CallTool: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("tool returned error: %+v", res.Content)
+	}
+
+	// StructuredContent arrives as json.RawMessage when produced in-process
+	// (e.g. direct handler call) but as map[string]any after JSON round-trip
+	// over the in-memory net.Pipe transport. Re-marshal to get a stable []byte
+	// regardless of which shape we got.
+	scBytes, err := json.Marshal(res.StructuredContent)
+	if err != nil {
+		t.Fatalf("marshal StructuredContent: %v", err)
+	}
+	var got struct {
+		Events []icalmcp.EventJSON `json:"events"`
+	}
+	if err := json.Unmarshal(scBytes, &got); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if len(got.Events) != 1 || got.Events[0].Title != "Standup" {
+		t.Errorf("expected 1 event titled Standup, got %+v", got.Events)
 	}
 }
