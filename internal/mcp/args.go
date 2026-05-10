@@ -30,3 +30,15 @@ type GetEventArgs struct {
 type GetEventResult struct {
 	Event EventJSON `json:"event"`
 }
+
+// SearchEventsArgs is the input for the search_events tool.
+type SearchEventsArgs struct {
+	Query string `json:"query" jsonschema:"Substring to match against title, location, notes. Required."`
+	From  string `json:"from,omitempty" jsonschema:"Start of search range. Defaults to start of today."`
+	To    string `json:"to,omitempty" jsonschema:"End of search range. Defaults to from + 90 days."`
+}
+
+// UpcomingEventsArgs is the input for the upcoming_events tool.
+type UpcomingEventsArgs struct {
+	Days int `json:"days,omitempty" jsonschema:"Number of days from now to include. Defaults to 7."`
+}

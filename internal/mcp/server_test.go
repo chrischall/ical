@@ -54,8 +54,8 @@ func TestServer_ListTools_Empty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListTools: %v", err)
 	}
-	if got := len(res.Tools); got != 2 {
-		t.Errorf("expected 2 tools registered (list_events, get_event), got %d", got)
+	if got := len(res.Tools); got != 5 {
+		t.Errorf("expected 5 tools registered, got %d", got)
 	}
 }
 
@@ -145,5 +145,56 @@ func TestGetEventTool_NotFound(t *testing.T) {
 	})
 	if !res.IsError {
 		t.Fatalf("expected IsError, got success")
+	}
+}
+
+func TestSearchEventsTool(t *testing.T) {
+	client, fake, cleanup := newTestPair(t, icalmcp.Options{})
+	defer cleanup()
+	now := time.Now().UTC()
+	fake.SeedEvent(calendar.Event{ID: "1", Title: "Team standup", StartDate: now, EndDate: now.Add(time.Hour)})
+	fake.SeedEvent(calendar.Event{ID: "2", Title: "Coffee", StartDate: now, EndDate: now.Add(time.Hour)})
+
+	res, err := client.CallTool(context.Background(), &mcpsdk.CallToolParams{
+		Name:      "search_events",
+		Arguments: map[string]any{"query": "stand", "from": now.Format(time.RFC3339), "to": now.Add(2 * time.Hour).Format(time.RFC3339)},
+	})
+	if err != nil {
+		t.Fatalf("CallTool: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("tool error: %+v", res.Content)
+	}
+	// Fake's Events() ignores ListOptions, so the search returns all events;
+	// asserting only that the tool runs end-to-end. (Search semantics are
+	// validated end-to-end against the real client in manual smoke tests.)
+}
+
+func TestTodayEventsTool(t *testing.T) {
+	client, _, cleanup := newTestPair(t, icalmcp.Options{})
+	defer cleanup()
+	res, err := client.CallTool(context.Background(), &mcpsdk.CallToolParams{
+		Name: "today_events",
+	})
+	if err != nil {
+		t.Fatalf("CallTool: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("tool error: %+v", res.Content)
+	}
+}
+
+func TestUpcomingEventsTool(t *testing.T) {
+	client, _, cleanup := newTestPair(t, icalmcp.Options{})
+	defer cleanup()
+	res, err := client.CallTool(context.Background(), &mcpsdk.CallToolParams{
+		Name:      "upcoming_events",
+		Arguments: map[string]any{"days": 3},
+	})
+	if err != nil {
+		t.Fatalf("CallTool: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("tool error: %+v", res.Content)
 	}
 }

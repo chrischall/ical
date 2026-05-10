@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"sort"
+	"time"
 
 	"github.com/BRO3886/go-eventkit/calendar"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -17,6 +18,9 @@ func (s *Server) registerEventReadTools() {
 			"Defaults: from=start of today, to=from+7 days. Use exclude_recurring=true to skip recurring events.",
 	}, s.handleListEvents)
 	s.registerGetEvent()
+	s.registerSearchEvents()
+	s.registerTodayEvents()
+	s.registerUpcomingEvents()
 }
 
 func (s *Server) registerGetEvent() {
@@ -109,4 +113,72 @@ func sortEventsBy(events []calendar.Event, key string) {
 	default:
 		sort.Slice(events, func(i, j int) bool { return events[i].StartDate.Before(events[j].StartDate) })
 	}
+}
+
+func (s *Server) registerSearchEvents() {
+	mcpsdk.AddTool(s.sdk, &mcpsdk.Tool{
+		Name:        "search_events",
+		Description: "Search events in a date range. Default range: today through 90 days out.",
+	}, s.handleSearchEvents)
+}
+
+func (s *Server) handleSearchEvents(ctx context.Context, _ *mcpsdk.CallToolRequest, args SearchEventsArgs) (*mcpsdk.CallToolResult, ListEventsResult, error) {
+	if args.Query == "" {
+		return errResult[ListEventsResult]("invalid_args", "query is required")
+	}
+	if args.To == "" {
+		args.To = "in 90 days"
+	}
+	from, to, err := parseRange(args.From, args.To)
+	if err != nil {
+		return errResult[ListEventsResult]("invalid_args", err.Error())
+	}
+	opts := []calendar.ListOption{calendar.WithSearch(args.Query)}
+	events, err := s.cal.Events(from, to, opts...)
+	if err != nil {
+		return errResult[ListEventsResult]("upstream", err.Error())
+	}
+	return okResult(ListEventsResult{Events: EventsToJSON(events), Count: len(events)})
+}
+
+func (s *Server) registerTodayEvents() {
+	mcpsdk.AddTool(s.sdk, &mcpsdk.Tool{
+		Name:        "today_events",
+		Description: "List events occurring today (00:00 to 23:59 in the local timezone).",
+	}, s.handleTodayEvents)
+}
+
+func (s *Server) handleTodayEvents(ctx context.Context, _ *mcpsdk.CallToolRequest, _ struct{}) (*mcpsdk.CallToolResult, ListEventsResult, error) {
+	now := time.Now()
+	from := calfilter.StartOfDay(now)
+	to := from.Add(24*time.Hour - time.Second)
+	events, err := s.cal.Events(from, to)
+	if err != nil {
+		return errResult[ListEventsResult]("upstream", err.Error())
+	}
+	sortEventsBy(events, "start")
+	return okResult(ListEventsResult{Events: EventsToJSON(events), Count: len(events)})
+}
+
+func (s *Server) registerUpcomingEvents() {
+	mcpsdk.AddTool(s.sdk, &mcpsdk.Tool{
+		Name:        "upcoming_events",
+		Description: "List events from now through the next N days (default 7).",
+	}, s.handleUpcomingEvents)
+}
+
+func (s *Server) handleUpcomingEvents(ctx context.Context, _ *mcpsdk.CallToolRequest, args UpcomingEventsArgs) (*mcpsdk.CallToolResult, ListEventsResult, error) {
+	days := args.Days
+	if days <= 0 {
+		days = 7
+	}
+	now := time.Now()
+	from := now
+	to := calfilter.EndOfDayIfMidnight(calfilter.StartOfDay(now.AddDate(0, 0, days)))
+	events, err := s.cal.Events(from, to)
+	if err != nil {
+		return errResult[ListEventsResult]("upstream", err.Error())
+	}
+	sortEventsBy(events, "start")
+	return okResult(ListEventsResult{Events: EventsToJSON(events), Count: len(events)})
 }
