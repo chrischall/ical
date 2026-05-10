@@ -233,6 +233,7 @@ func (s *Server) handleExportEvents(ctx context.Context, _ *mcpsdk.CallToolReque
 func (s *Server) registerEventWriteTools() {
 	s.registerCreateEvent()
 	s.registerUpdateEvent()
+	s.registerDeleteEvent()
 }
 
 func (s *Server) registerCreateEvent() {
@@ -329,4 +330,42 @@ func (s *Server) handleUpdateEvent(ctx context.Context, _ *mcpsdk.CallToolReques
 		return errResult[EventResult]("upstream", err.Error())
 	}
 	return okResult(EventResult{Event: EventToJSON(*ev)})
+}
+
+func (s *Server) registerDeleteEvent() {
+	mcpsdk.AddTool(s.sdk, &mcpsdk.Tool{
+		Name:        "delete_event",
+		Description: "Delete one event (event_id) or several (event_ids). No interactive confirmation — caller must verify intent.",
+	}, s.handleDeleteEvent)
+}
+
+func (s *Server) handleDeleteEvent(ctx context.Context, _ *mcpsdk.CallToolRequest, args DeleteEventArgs) (*mcpsdk.CallToolResult, DeleteEventResult, error) {
+	span := calendar.SpanThisEvent
+	if args.Span == "future" {
+		span = calendar.SpanFutureEvents
+	}
+	switch {
+	case args.EventID != "" && len(args.EventIDs) > 0:
+		return errResult[DeleteEventResult]("invalid_args", "use event_id or event_ids, not both")
+	case args.EventID != "":
+		if err := s.cal.DeleteEvent(args.EventID, span); err != nil {
+			return errResult[DeleteEventResult]("upstream", err.Error())
+		}
+		return okResult(DeleteEventResult{Deleted: []string{args.EventID}})
+	case len(args.EventIDs) > 0:
+		results := s.cal.DeleteEvents(args.EventIDs, span)
+		out := DeleteEventResult{Failed: map[string]string{}}
+		for id, err := range results {
+			if err == nil {
+				out.Deleted = append(out.Deleted, id)
+			} else {
+				out.Failed[id] = err.Error()
+			}
+		}
+		if len(out.Failed) == 0 {
+			out.Failed = nil
+		}
+		return okResult(out)
+	}
+	return errResult[DeleteEventResult]("invalid_args", "event_id or event_ids is required")
 }

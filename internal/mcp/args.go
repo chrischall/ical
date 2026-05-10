@@ -110,3 +110,17 @@ type UpdateEventArgs struct {
 	TimeZone *string `json:"timezone,omitempty"`
 	Span     string  `json:"span,omitempty" jsonschema:"For recurring events: 'this' (default) or 'future'."`
 }
+
+// DeleteEventArgs is the input for the delete_event tool.
+// Either EventID (single) or EventIDs (batch) — not both.
+type DeleteEventArgs struct {
+	EventID  string   `json:"event_id,omitempty"`
+	EventIDs []string `json:"event_ids,omitempty" jsonschema:"Batch deletion. Mutually exclusive with event_id."`
+	Span     string   `json:"span,omitempty" jsonschema:"For recurring: 'this' (default) or 'future'."`
+}
+
+// DeleteEventResult reports the outcome of delete_event.
+type DeleteEventResult struct {
+	Deleted []string          `json:"deleted"`
+	Failed  map[string]string `json:"failed,omitempty"`
+}

@@ -54,8 +54,8 @@ func TestServer_ListTools_Empty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListTools: %v", err)
 	}
-	if got := len(res.Tools); got != 9 {
-		t.Errorf("expected 9 tools registered, got %d", got)
+	if got := len(res.Tools); got != 10 {
+		t.Errorf("expected 10 tools registered, got %d", got)
 	}
 }
 
@@ -341,5 +341,40 @@ func TestUpdateEventTool(t *testing.T) {
 	}
 	if got.Event.Title != "New Title" {
 		t.Errorf("Title = %q, want New Title", got.Event.Title)
+	}
+}
+
+func TestDeleteEventTool_Single(t *testing.T) {
+	client, fake, cleanup := newTestPair(t, icalmcp.Options{})
+	defer cleanup()
+	fake.SeedEvent(calendar.Event{ID: "ev-1", Title: "Doomed"})
+
+	res, err := client.CallTool(context.Background(), &mcpsdk.CallToolParams{
+		Name:      "delete_event",
+		Arguments: map[string]any{"event_id": "ev-1"},
+	})
+	if err != nil {
+		t.Fatalf("CallTool: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("tool error: %+v", res.Content)
+	}
+}
+
+func TestDeleteEventTool_Batch(t *testing.T) {
+	client, fake, cleanup := newTestPair(t, icalmcp.Options{})
+	defer cleanup()
+	fake.SeedEvent(calendar.Event{ID: "a"})
+	fake.SeedEvent(calendar.Event{ID: "b"})
+
+	res, err := client.CallTool(context.Background(), &mcpsdk.CallToolParams{
+		Name:      "delete_event",
+		Arguments: map[string]any{"event_ids": []string{"a", "b"}},
+	})
+	if err != nil {
+		t.Fatalf("CallTool: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("tool error: %+v", res.Content)
 	}
 }
