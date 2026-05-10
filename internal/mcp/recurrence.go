@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	eventkit "github.com/BRO3886/go-eventkit"
 	"github.com/BRO3886/go-eventkit/calendar"
@@ -85,12 +84,14 @@ func weekdaysFromArgs(in []string) ([]eventkit.Weekday, error) {
 	return out, nil
 }
 
-// parseAlerts converts ["15m","1h"] strings into calendar.Alert values with
-// negative RelativeOffset (i.e., alerts fire before the event start).
+// parseAlerts converts ["15m","1h","1d"] strings into calendar.Alert values
+// with negative RelativeOffset (i.e., alerts fire before the event start).
+// Uses dateparser.ParseAlertDuration to match the CLI: accepts "1h", "30m",
+// "1d", "2h30m", etc.
 func parseAlerts(in []string) ([]calendar.Alert, error) {
 	out := make([]calendar.Alert, 0, len(in))
 	for _, s := range in {
-		d, err := time.ParseDuration(strings.TrimSpace(s))
+		d, err := dateparser.ParseAlertDuration(strings.TrimSpace(s))
 		if err != nil {
 			return nil, fmt.Errorf("invalid alert offset %q: %w", s, err)
 		}

@@ -247,16 +247,26 @@ func (s *Server) handleCreateEvent(ctx context.Context, _ *mcpsdk.CallToolReques
 	if args.Title == "" {
 		return errResult[EventResult]("invalid_args", "title is required")
 	}
-	if args.Start == "" || args.End == "" {
-		return errResult[EventResult]("invalid_args", "start and end are required")
+	if args.Start == "" {
+		return errResult[EventResult]("invalid_args", "start is required")
+	}
+	if !args.AllDay && args.End == "" {
+		return errResult[EventResult]("invalid_args", "end is required for non-all-day events")
 	}
 	start, err := dateparser.ParseDate(args.Start)
 	if err != nil {
 		return errResult[EventResult]("invalid_args", "invalid start: "+err.Error())
 	}
-	end, err := dateparser.ParseDate(args.End)
-	if err != nil {
-		return errResult[EventResult]("invalid_args", "invalid end: "+err.Error())
+	var end time.Time
+	if args.End == "" {
+		// All-day with implied end: same as start (EventKit will treat the
+		// event as occupying that day).
+		end = start
+	} else {
+		end, err = dateparser.ParseDate(args.End)
+		if err != nil {
+			return errResult[EventResult]("invalid_args", "invalid end: "+err.Error())
+		}
 	}
 	rules, err := parseRecurrence(args.Recurrence)
 	if err != nil {
