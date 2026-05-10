@@ -232,6 +232,7 @@ func (s *Server) handleExportEvents(ctx context.Context, _ *mcpsdk.CallToolReque
 
 func (s *Server) registerEventWriteTools() {
 	s.registerCreateEvent()
+	s.registerUpdateEvent()
 }
 
 func (s *Server) registerCreateEvent() {
@@ -279,6 +280,51 @@ func (s *Server) handleCreateEvent(ctx context.Context, _ *mcpsdk.CallToolReques
 		RecurrenceRules:       rules,
 	}
 	ev, err := s.cal.CreateEvent(input)
+	if err != nil {
+		return errResult[EventResult]("upstream", err.Error())
+	}
+	return okResult(EventResult{Event: EventToJSON(*ev)})
+}
+
+func (s *Server) registerUpdateEvent() {
+	mcpsdk.AddTool(s.sdk, &mcpsdk.Tool{
+		Name:        "update_event",
+		Description: "Update fields on an existing event. Only fields you pass are modified.",
+	}, s.handleUpdateEvent)
+}
+
+func (s *Server) handleUpdateEvent(ctx context.Context, _ *mcpsdk.CallToolRequest, args UpdateEventArgs) (*mcpsdk.CallToolResult, EventResult, error) {
+	if args.EventID == "" {
+		return errResult[EventResult]("invalid_args", "event_id is required")
+	}
+	in := calendar.UpdateEventInput{
+		Title:    args.Title,
+		AllDay:   args.AllDay,
+		Calendar: args.Calendar,
+		Location: args.Location,
+		Notes:    args.Notes,
+		URL:      args.URL,
+		TimeZone: args.TimeZone,
+	}
+	if args.Start != nil {
+		t, err := dateparser.ParseDate(*args.Start)
+		if err != nil {
+			return errResult[EventResult]("invalid_args", "invalid start: "+err.Error())
+		}
+		in.StartDate = &t
+	}
+	if args.End != nil {
+		t, err := dateparser.ParseDate(*args.End)
+		if err != nil {
+			return errResult[EventResult]("invalid_args", "invalid end: "+err.Error())
+		}
+		in.EndDate = &t
+	}
+	span := calendar.SpanThisEvent
+	if args.Span == "future" {
+		span = calendar.SpanFutureEvents
+	}
+	ev, err := s.cal.UpdateEvent(args.EventID, in, span)
 	if err != nil {
 		return errResult[EventResult]("upstream", err.Error())
 	}

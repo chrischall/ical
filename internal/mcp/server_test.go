@@ -54,8 +54,8 @@ func TestServer_ListTools_Empty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListTools: %v", err)
 	}
-	if got := len(res.Tools); got != 8 {
-		t.Errorf("expected 8 tools registered, got %d", got)
+	if got := len(res.Tools); got != 9 {
+		t.Errorf("expected 9 tools registered, got %d", got)
 	}
 }
 
@@ -308,5 +308,38 @@ func TestListCalendarsTool(t *testing.T) {
 	}
 	if len(got.Calendars) != 2 {
 		t.Errorf("expected 2 calendars, got %d", len(got.Calendars))
+	}
+}
+
+func TestUpdateEventTool(t *testing.T) {
+	client, fake, cleanup := newTestPair(t, icalmcp.Options{})
+	defer cleanup()
+	fake.SeedEvent(calendar.Event{ID: "ev-1", Title: "Old", StartDate: time.Now(), EndDate: time.Now().Add(time.Hour)})
+
+	res, err := client.CallTool(context.Background(), &mcpsdk.CallToolParams{
+		Name: "update_event",
+		Arguments: map[string]any{
+			"event_id": "ev-1",
+			"title":    "New Title",
+		},
+	})
+	if err != nil {
+		t.Fatalf("CallTool: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("tool error: %+v", res.Content)
+	}
+	scBytes, err := json.Marshal(res.StructuredContent)
+	if err != nil {
+		t.Fatalf("marshal StructuredContent: %v", err)
+	}
+	var got struct {
+		Event icalmcp.EventJSON `json:"event"`
+	}
+	if err := json.Unmarshal(scBytes, &got); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if got.Event.Title != "New Title" {
+		t.Errorf("Title = %q, want New Title", got.Event.Title)
 	}
 }

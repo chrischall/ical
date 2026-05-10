@@ -94,3 +94,19 @@ type CreateEventArgs struct {
 type EventResult struct {
 	Event EventJSON `json:"event"`
 }
+
+// UpdateEventArgs is the input for the update_event tool. Only non-nil
+// pointer fields modify the event; everything else is left unchanged.
+type UpdateEventArgs struct {
+	EventID  string  `json:"event_id" jsonschema:"Event identifier. Required."`
+	Title    *string `json:"title,omitempty"`
+	Start    *string `json:"start,omitempty"`
+	End      *string `json:"end,omitempty"`
+	AllDay   *bool   `json:"all_day,omitempty"`
+	Calendar *string `json:"calendar,omitempty" jsonschema:"Move event to this calendar by name."`
+	Location *string `json:"location,omitempty"`
+	Notes    *string `json:"notes,omitempty"`
+	URL      *string `json:"url,omitempty"`
+	TimeZone *string `json:"timezone,omitempty"`
+	Span     string  `json:"span,omitempty" jsonschema:"For recurring events: 'this' (default) or 'future'."`
+}
