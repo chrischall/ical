@@ -2,6 +2,7 @@ package commands
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -16,8 +17,9 @@ import (
 )
 
 var (
-	mcpReadOnly bool
-	mcpLogFile  string
+	mcpReadOnly    bool
+	mcpLogFile     string
+	mcpPrintConfig bool
 )
 
 var mcpCmd = &cobra.Command{
@@ -27,6 +29,9 @@ var mcpCmd = &cobra.Command{
 calendar tools to MCP-aware clients (Claude Desktop, Claude Code, Codex, etc.)
 over stdio. The server runs until stdin closes or the parent process exits.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if mcpPrintConfig {
+			return printMCPConfig(cmd.OutOrStdout())
+		}
 		return runMCP(cmd.Context())
 	},
 }
@@ -34,6 +39,7 @@ over stdio. The server runs until stdin closes or the parent process exits.`,
 func init() {
 	mcpCmd.Flags().BoolVar(&mcpReadOnly, "read-only", false, "Disable tools that mutate state")
 	mcpCmd.Flags().StringVar(&mcpLogFile, "log-file", "", "Append diagnostic logs to this path (default: stderr)")
+	mcpCmd.Flags().BoolVar(&mcpPrintConfig, "print-config", false, "Print client config JSON snippet and exit")
 	rootCmd.AddCommand(mcpCmd)
 }
 
@@ -69,6 +75,27 @@ func runMCP(ctx context.Context) error {
 		return err
 	}
 	return nil
+}
+
+func printMCPConfig(w io.Writer) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("resolve binary path: %w", err)
+	}
+	cfg := map[string]any{
+		"mcpServers": map[string]any{
+			"ical": map[string]any{
+				"command": exe,
+				"args":    []string{"mcp"},
+			},
+		},
+	}
+	body, err := json.MarshalIndent(cfg, "", "  ")
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(w, string(body))
+	return err
 }
 
 func openMCPLogger(path string) (*slog.Logger, io.Closer, error) {
