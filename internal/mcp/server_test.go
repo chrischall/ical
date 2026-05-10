@@ -54,8 +54,8 @@ func TestServer_ListTools_Empty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListTools: %v", err)
 	}
-	if got := len(res.Tools); got != 13 {
-		t.Errorf("expected 13 tools registered, got %d", got)
+	if got := len(res.Tools); got != 14 {
+		t.Errorf("expected 14 tools registered, got %d", got)
 	}
 }
 
@@ -423,5 +423,40 @@ func TestDeleteCalendarTool(t *testing.T) {
 	}
 	if res.IsError {
 		t.Fatalf("tool error: %+v", res.Content)
+	}
+}
+
+func TestImportEventsTool_JSON(t *testing.T) {
+	client, fake, cleanup := newTestPair(t, icalmcp.Options{})
+	defer cleanup()
+	fake.SeedCalendar("Imported", "cal-1")
+
+	payload := `[{"title":"Imported Event","start_date":"2026-05-08T10:00:00Z","end_date":"2026-05-08T11:00:00Z","calendar":"Imported"}]`
+
+	res, err := client.CallTool(context.Background(), &mcpsdk.CallToolParams{
+		Name: "import_events",
+		Arguments: map[string]any{
+			"format": "json",
+			"data":   payload,
+		},
+	})
+	if err != nil {
+		t.Fatalf("CallTool: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("tool error: %+v", res.Content)
+	}
+	scBytes, err := json.Marshal(res.StructuredContent)
+	if err != nil {
+		t.Fatalf("marshal StructuredContent: %v", err)
+	}
+	var got struct {
+		Imported int `json:"imported"`
+	}
+	if err := json.Unmarshal(scBytes, &got); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if got.Imported != 1 {
+		t.Errorf("Imported = %d, want 1", got.Imported)
 	}
 }

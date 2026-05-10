@@ -88,10 +88,6 @@ func (s *Server) registerTools() {
 	s.registerImportTools()
 }
 
-// Stub registration funcs — each task in Phase C/D/E replaces these with real
-// implementations in tools_*.go files.
-func (s *Server) registerImportTools() {}
-
 // okResult builds a successful CallToolResult and returns the typed output.
 // The SDK auto-mirrors Out into both StructuredContent and a TextContent
 // JSON block, so the result itself only needs to be non-nil-and-empty.

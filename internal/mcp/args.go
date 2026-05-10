@@ -153,3 +153,16 @@ type CalendarResult struct {
 type DeleteCalendarResult struct {
 	Deleted string `json:"deleted"`
 }
+
+// ImportEventsArgs is the input for the import_events tool.
+type ImportEventsArgs struct {
+	Format   string `json:"format" jsonschema:"json or csv. Required."`
+	Data     string `json:"data" jsonschema:"Inline file contents. Required."`
+	Calendar string `json:"calendar,omitempty" jsonschema:"Override the calendar field on every imported event."`
+}
+
+// ImportEventsResult reports the outcome of import_events.
+type ImportEventsResult struct {
+	Imported int      `json:"imported"`
+	Errors   []string `json:"errors,omitempty"`
+}
