@@ -64,3 +64,33 @@ type ExportEventsResult struct {
 	Count  int    `json:"count"`
 	Data   string `json:"data"`
 }
+
+// RecurrenceArgs is the recurrence sub-input for create_event / update_event.
+type RecurrenceArgs struct {
+	Frequency string   `json:"frequency,omitempty" jsonschema:"daily, weekly, monthly, or yearly."`
+	Interval  int      `json:"interval,omitempty" jsonschema:"Recurrence interval (every N units). Default 1."`
+	Count     int      `json:"count,omitempty" jsonschema:"Stop after N occurrences (mutually exclusive with until)."`
+	Until     string   `json:"until,omitempty" jsonschema:"Stop on this date (natural language or ISO 8601)."`
+	ByDay     []string `json:"by_day,omitempty" jsonschema:"Days of week, e.g. ['MO','WE','FR']. Used with weekly frequency."`
+}
+
+// CreateEventArgs is the input for the create_event tool.
+type CreateEventArgs struct {
+	Title      string          `json:"title" jsonschema:"Event title. Required."`
+	Start      string          `json:"start" jsonschema:"Start (NL or ISO 8601). Required for non-all-day events."`
+	End        string          `json:"end" jsonschema:"End (NL or ISO 8601). Required for non-all-day events."`
+	AllDay     bool            `json:"all_day,omitempty" jsonschema:"Mark event as all-day."`
+	Calendar   string          `json:"calendar,omitempty" jsonschema:"Calendar name. Defaults to system default."`
+	Location   string          `json:"location,omitempty"`
+	Notes      string          `json:"notes,omitempty"`
+	URL        string          `json:"url,omitempty"`
+	Alerts     []string        `json:"alerts,omitempty" jsonschema:"Alert offsets like '15m', '1h', '1d'. Setting any alerts implicitly suppresses calendar defaults."`
+	NoAlerts   bool            `json:"no_alerts,omitempty" jsonschema:"Save with zero alerts (suppresses calendar defaults)."`
+	TimeZone   string          `json:"timezone,omitempty"`
+	Recurrence *RecurrenceArgs `json:"recurrence,omitempty"`
+}
+
+// EventResult wraps a single event (used by create_event / update_event).
+type EventResult struct {
+	Event EventJSON `json:"event"`
+}

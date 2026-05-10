@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/BRO3886/go-eventkit/calendar"
+	"github.com/BRO3886/go-eventkit/dateparser"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/BRO3886/ical/internal/calfilter"
@@ -227,4 +228,59 @@ func (s *Server) handleExportEvents(ctx context.Context, _ *mcpsdk.CallToolReque
 		return errResult[ExportEventsResult]("upstream", err.Error())
 	}
 	return okResult(ExportEventsResult{Format: args.Format, Count: len(events), Data: buf.String()})
+}
+
+func (s *Server) registerEventWriteTools() {
+	s.registerCreateEvent()
+}
+
+func (s *Server) registerCreateEvent() {
+	mcpsdk.AddTool(s.sdk, &mcpsdk.Tool{
+		Name:        "create_event",
+		Description: "Create a new calendar event. Title and (start, end) — or all_day=true with start — are required.",
+	}, s.handleCreateEvent)
+}
+
+func (s *Server) handleCreateEvent(ctx context.Context, _ *mcpsdk.CallToolRequest, args CreateEventArgs) (*mcpsdk.CallToolResult, EventResult, error) {
+	if args.Title == "" {
+		return errResult[EventResult]("invalid_args", "title is required")
+	}
+	if args.Start == "" || args.End == "" {
+		return errResult[EventResult]("invalid_args", "start and end are required")
+	}
+	start, err := dateparser.ParseDate(args.Start)
+	if err != nil {
+		return errResult[EventResult]("invalid_args", "invalid start: "+err.Error())
+	}
+	end, err := dateparser.ParseDate(args.End)
+	if err != nil {
+		return errResult[EventResult]("invalid_args", "invalid end: "+err.Error())
+	}
+	rules, err := parseRecurrence(args.Recurrence)
+	if err != nil {
+		return errResult[EventResult]("invalid_args", err.Error())
+	}
+	alerts, err := parseAlerts(args.Alerts)
+	if err != nil {
+		return errResult[EventResult]("invalid_args", err.Error())
+	}
+	input := calendar.CreateEventInput{
+		Title:                 args.Title,
+		StartDate:             start,
+		EndDate:               end,
+		AllDay:                args.AllDay,
+		Calendar:              args.Calendar,
+		Location:              args.Location,
+		Notes:                 args.Notes,
+		URL:                   args.URL,
+		TimeZone:              args.TimeZone,
+		Alerts:                alerts,
+		SuppressDefaultAlarms: args.NoAlerts || len(alerts) > 0,
+		RecurrenceRules:       rules,
+	}
+	ev, err := s.cal.CreateEvent(input)
+	if err != nil {
+		return errResult[EventResult]("upstream", err.Error())
+	}
+	return okResult(EventResult{Event: EventToJSON(*ev)})
 }
