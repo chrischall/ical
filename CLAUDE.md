@@ -68,6 +68,8 @@ ical/
 - Subscribed/birthday calendars are read-only
 - `--output json|table|plain` on all list/show commands
 - `NO_COLOR` env var respected
+- `ical mcp` is a separate command surface that hosts an MCP server over stdio. Tool handlers live in `internal/mcp/` and **must** call `internal/calclient.Client`, never `calendar.New()` directly — that's the test seam. Pure helpers (filters, date utilities) shared between CLI and MCP live in `internal/calfilter/`.
+- In `ical mcp`, **stdout is reserved for JSON-RPC**. No `fmt.Println`, no panics that escape, no library logging to stdout. Logs go to stderr or `--log-file`. The only path that writes to stdout from `ical mcp` is `--print-config`, which exits before the server starts.
 
 ## Libraries
 - `spf13/cobra` — CLI framework
@@ -79,7 +81,7 @@ ical/
 ## Conventions
 - Row numbers (`#1`, `#2`...) in event tables; cached to `~/.ical-last-list` for `show 2`/`update 3`/`delete 1`
 - Event tables show a leading `Date` column with vertical merge — the date prints only on day transitions. Label built from already-localized time so grouping follows the viewer's local day
-- List-command filters live as pure helpers in `cmd/ical/commands/list.go` (`filterExcludedCalendars`, `filterRecurring`, `attendeeMatches`, `normalizeCalendarName`). Add new filters there and unit-test them in `list_test.go` — keep them slice-in / slice-out so they compose
+- Shared list filters live as pure helpers in `internal/calfilter/filter.go` (`FilterExcludedCalendars`, `FilterRecurring`, `AttendeeMatches`, `NormalizeCalendarName`). Add new filters there and unit-test them in `internal/calfilter/filter_test.go` — keep them slice-in / slice-out so they compose. Both cobra commands and the MCP server consume these helpers.
 - `ical add --alert X` implicitly sets `CreateEventInput.SuppressDefaultAlarms` so the saved event has exactly the user's alerts, not the calendar's default merged in. `--no-alert` alone forces zero alerts. Applies in both CLI and interactive (`-i`) paths
 - Event IDs: entire UUID prefix before `:` is shared per calendar — short IDs don't disambiguate. Use row numbers or interactive picker instead
 - show/update/delete accept 0 args (interactive huh picker), row number, or full/partial event ID

@@ -329,6 +329,25 @@ ical delete
 
 Interactive mode uses [charmbracelet/huh](https://github.com/charmbracelet/huh) forms with the Catppuccin theme. The event picker provides a searchable list of upcoming events for quick selection.
 
+## MCP server
+
+ical can host a Model Context Protocol (MCP) server so MCP-aware clients — Claude Desktop, Claude Code, Codex, and others — can read and write your macOS Calendar through the same EventKit engine the CLI uses.
+
+```bash
+ical mcp                  # start stdio server
+ical mcp --read-only      # only register read tools
+ical mcp --print-config   # emit JSON ready for client config files
+```
+
+Wire it into Claude Desktop in one step:
+
+```bash
+ical mcp --print-config | pbcopy
+# paste into ~/Library/Application Support/Claude/claude_desktop_config.json
+```
+
+**Tools exposed:** `list_events`, `get_event`, `search_events`, `today_events`, `upcoming_events`, `list_calendars`, `export_events`, `create_event`, `update_event`, `delete_event`, `create_calendar`, `update_calendar`, `delete_calendar`, `import_events`.
+
 ## AI Agent Skills
 
 ical ships with an embedded [agent skill](https://agentskills.io) that teaches AI coding agents (Claude Code, Codex CLI, OpenClaw, GitHub Copilot, Cursor, Windsurf, Augment) how to use it effectively. The skill files contain the same documentation published at [ical.sidv.dev/docs](https://ical.sidv.dev/docs).
