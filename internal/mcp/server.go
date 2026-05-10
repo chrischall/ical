@@ -91,7 +91,6 @@ func (s *Server) registerTools() {
 // Stub registration funcs — each task in Phase C/D/E replaces these with real
 // implementations in tools_*.go files.
 func (s *Server) registerEventWriteTools()    {}
-func (s *Server) registerCalendarReadTools()  {}
 func (s *Server) registerCalendarWriteTools() {}
 func (s *Server) registerImportTools()        {}
 

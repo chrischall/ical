@@ -42,3 +42,9 @@ type SearchEventsArgs struct {
 type UpcomingEventsArgs struct {
 	Days int `json:"days,omitempty" jsonschema:"Number of days from now to include. Defaults to 7."`
 }
+
+// ListCalendarsResult is the structured output of list_calendars.
+type ListCalendarsResult struct {
+	Calendars []CalendarJSON `json:"calendars"`
+	Count     int            `json:"count"`
+}

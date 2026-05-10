@@ -54,8 +54,8 @@ func TestServer_ListTools_Empty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListTools: %v", err)
 	}
-	if got := len(res.Tools); got != 5 {
-		t.Errorf("expected 5 tools registered, got %d", got)
+	if got := len(res.Tools); got != 6 {
+		t.Errorf("expected 6 tools registered, got %d", got)
 	}
 }
 
@@ -196,5 +196,33 @@ func TestUpcomingEventsTool(t *testing.T) {
 	}
 	if res.IsError {
 		t.Fatalf("tool error: %+v", res.Content)
+	}
+}
+
+func TestListCalendarsTool(t *testing.T) {
+	client, fake, cleanup := newTestPair(t, icalmcp.Options{})
+	defer cleanup()
+	fake.SeedCalendar("Work", "cal-1")
+	fake.SeedCalendar("Personal", "cal-2")
+
+	res, err := client.CallTool(context.Background(), &mcpsdk.CallToolParams{Name: "list_calendars"})
+	if err != nil {
+		t.Fatalf("CallTool: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("tool error: %+v", res.Content)
+	}
+	scBytes, err := json.Marshal(res.StructuredContent)
+	if err != nil {
+		t.Fatalf("marshal StructuredContent: %v", err)
+	}
+	var got struct {
+		Calendars []icalmcp.CalendarJSON `json:"calendars"`
+	}
+	if err := json.Unmarshal(scBytes, &got); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if len(got.Calendars) != 2 {
+		t.Errorf("expected 2 calendars, got %d", len(got.Calendars))
 	}
 }
