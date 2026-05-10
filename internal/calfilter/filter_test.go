@@ -62,17 +62,6 @@ func TestFilterExcludedCalendars(t *testing.T) {
 	}
 }
 
-func TestFilterIncludedCalendars(t *testing.T) {
-	events := []calendar.Event{
-		{ID: "1", Calendar: "Work"},
-		{ID: "2", Calendar: "Personal"},
-	}
-	got := FilterIncludedCalendars(events, []string{"work"})
-	if len(got) != 1 || got[0].ID != "1" {
-		t.Errorf("expected only event 1 to remain, got %+v", got)
-	}
-}
-
 func TestAttendeeMatches(t *testing.T) {
 	e := calendar.Event{
 		Organizer: "Alice <alice@example.com>",

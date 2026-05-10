@@ -83,10 +83,9 @@ func (s *Server) Run(ctx context.Context) error {
 		return nil
 	}
 	// The jsonrpc2 layer wraps a clean stdin-close as "server is closing: EOF"
-	// using fmt.Errorf("%w: %v", ErrServerClosing, writeErr) where writeErr is
-	// io.EOF. Since ErrServerClosing is internal to the SDK, we detect it by
-	// checking that the error message ends with ": EOF".
-	if strings.HasSuffix(err.Error(), ": EOF") {
+	// (see jsonrpc2/conn.go). Matching the full suffix avoids false-positives
+	// from unrelated JSON-decode errors that also happen to end with ": EOF".
+	if strings.HasSuffix(err.Error(), "server is closing: EOF") {
 		return nil
 	}
 	return err

@@ -78,30 +78,6 @@ func FilterExcludedCalendars(events []calendar.Event, exclude []string) []calend
 	return filtered
 }
 
-// FilterIncludedCalendars keeps only events whose calendar name (normalized)
-// matches any include entry. Empty include entries are ignored.
-func FilterIncludedCalendars(events []calendar.Event, include []string) []calendar.Event {
-	if len(include) == 0 {
-		return events
-	}
-	included := make(map[string]bool, len(include))
-	for _, c := range include {
-		if n := NormalizeCalendarName(c); n != "" {
-			included[n] = true
-		}
-	}
-	if len(included) == 0 {
-		return events
-	}
-	filtered := make([]calendar.Event, 0, len(events))
-	for _, e := range events {
-		if included[NormalizeCalendarName(e.Calendar)] {
-			filtered = append(filtered, e)
-		}
-	}
-	return filtered
-}
-
 // AttendeeMatches returns true if any attendee name/email or the organizer
 // contains the (case-insensitive, whitespace-trimmed) query as a substring.
 func AttendeeMatches(e calendar.Event, query string) bool {
