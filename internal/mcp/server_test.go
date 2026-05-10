@@ -46,16 +46,62 @@ func newTestPair(t *testing.T, opts icalmcp.Options) (*mcpsdk.ClientSession, *ca
 	return clientSession, cal, cleanup
 }
 
-func TestServer_ListTools_Empty(t *testing.T) {
-	client, _, cleanup := newTestPair(t, icalmcp.Options{})
+func TestServer_ReadOnly_NoWriteTools(t *testing.T) {
+	client, _, cleanup := newTestPair(t, icalmcp.Options{ReadOnly: true})
 	defer cleanup()
 
 	res, err := client.ListTools(context.Background(), nil)
 	if err != nil {
 		t.Fatalf("ListTools: %v", err)
 	}
-	if got := len(res.Tools); got != 14 {
-		t.Errorf("expected 14 tools registered, got %d", got)
+	writeTools := map[string]bool{
+		"create_event":    true,
+		"update_event":    true,
+		"delete_event":    true,
+		"create_calendar": true,
+		"update_calendar": true,
+		"delete_calendar": true,
+		"import_events":   true,
+	}
+	for _, tool := range res.Tools {
+		if writeTools[tool.Name] {
+			t.Errorf("ReadOnly server unexpectedly exposed write tool %q", tool.Name)
+		}
+	}
+}
+
+func TestServer_Default_ExposesAllTools(t *testing.T) {
+	client, _, cleanup := newTestPair(t, icalmcp.Options{})
+	defer cleanup()
+	res, err := client.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatalf("ListTools: %v", err)
+	}
+	want := map[string]bool{
+		"list_events":     false,
+		"get_event":       false,
+		"search_events":   false,
+		"today_events":    false,
+		"upcoming_events": false,
+		"list_calendars":  false,
+		"export_events":   false,
+		"create_event":    false,
+		"update_event":    false,
+		"delete_event":    false,
+		"create_calendar": false,
+		"update_calendar": false,
+		"delete_calendar": false,
+		"import_events":   false,
+	}
+	for _, tool := range res.Tools {
+		if _, ok := want[tool.Name]; ok {
+			want[tool.Name] = true
+		}
+	}
+	for name, present := range want {
+		if !present {
+			t.Errorf("missing tool %q in default server", name)
+		}
 	}
 }
 
