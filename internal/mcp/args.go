@@ -48,3 +48,19 @@ type ListCalendarsResult struct {
 	Calendars []CalendarJSON `json:"calendars"`
 	Count     int            `json:"count"`
 }
+
+// ExportEventsArgs is the input for the export_events tool.
+type ExportEventsArgs struct {
+	Format          string   `json:"format" jsonschema:"Output format: json, csv, or ics. Required."`
+	From            string   `json:"from,omitempty" jsonschema:"Start date — see list_events."`
+	To              string   `json:"to,omitempty" jsonschema:"End date — see list_events."`
+	Calendar        []string `json:"calendar,omitempty"`
+	ExcludeCalendar []string `json:"exclude_calendar,omitempty"`
+}
+
+// ExportEventsResult is the structured output of export_events.
+type ExportEventsResult struct {
+	Format string `json:"format"`
+	Count  int    `json:"count"`
+	Data   string `json:"data"`
+}

@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
 	"sort"
 	"time"
@@ -9,6 +10,7 @@ import (
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/BRO3886/ical/internal/calfilter"
+	"github.com/BRO3886/ical/internal/export"
 )
 
 func (s *Server) registerEventReadTools() {
@@ -21,6 +23,7 @@ func (s *Server) registerEventReadTools() {
 	s.registerSearchEvents()
 	s.registerTodayEvents()
 	s.registerUpcomingEvents()
+	s.registerExportEvents()
 }
 
 func (s *Server) registerGetEvent() {
@@ -181,4 +184,43 @@ func (s *Server) handleUpcomingEvents(ctx context.Context, _ *mcpsdk.CallToolReq
 	}
 	sortEventsBy(events, "start")
 	return okResult(ListEventsResult{Events: EventsToJSON(events), Count: len(events)})
+}
+
+func (s *Server) registerExportEvents() {
+	mcpsdk.AddTool(s.sdk, &mcpsdk.Tool{
+		Name:        "export_events",
+		Description: "Serialize events in a date range as JSON, CSV, or ICS. Returns the payload as a string in the result.",
+	}, s.handleExportEvents)
+}
+
+func (s *Server) handleExportEvents(ctx context.Context, _ *mcpsdk.CallToolRequest, args ExportEventsArgs) (*mcpsdk.CallToolResult, ExportEventsResult, error) {
+	switch args.Format {
+	case "json", "csv", "ics":
+	default:
+		return errResult[ExportEventsResult]("invalid_args", "format must be json, csv, or ics")
+	}
+	from, to, err := parseRange(args.From, args.To)
+	if err != nil {
+		return errResult[ExportEventsResult]("invalid_args", err.Error())
+	}
+	opts := buildListOpts(ListEventsArgs{Calendar: args.Calendar})
+	events, err := s.cal.Events(from, to, opts...)
+	if err != nil {
+		return errResult[ExportEventsResult]("upstream", err.Error())
+	}
+	events = calfilter.FilterExcludedCalendars(events, args.ExcludeCalendar)
+
+	var buf bytes.Buffer
+	switch args.Format {
+	case "json":
+		err = export.JSON(events, &buf)
+	case "csv":
+		err = export.CSV(events, &buf)
+	case "ics":
+		err = export.ICS(events, &buf)
+	}
+	if err != nil {
+		return errResult[ExportEventsResult]("upstream", err.Error())
+	}
+	return okResult(ExportEventsResult{Format: args.Format, Count: len(events), Data: buf.String()})
 }

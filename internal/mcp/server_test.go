@@ -54,8 +54,8 @@ func TestServer_ListTools_Empty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListTools: %v", err)
 	}
-	if got := len(res.Tools); got != 6 {
-		t.Errorf("expected 6 tools registered, got %d", got)
+	if got := len(res.Tools); got != 7 {
+		t.Errorf("expected 7 tools registered, got %d", got)
 	}
 }
 
@@ -196,6 +196,42 @@ func TestUpcomingEventsTool(t *testing.T) {
 	}
 	if res.IsError {
 		t.Fatalf("tool error: %+v", res.Content)
+	}
+}
+
+func TestExportEventsTool_JSON(t *testing.T) {
+	client, fake, cleanup := newTestPair(t, icalmcp.Options{})
+	defer cleanup()
+	now := time.Now().UTC()
+	fake.SeedEvent(calendar.Event{ID: "ev-1", Title: "Standup", StartDate: now, EndDate: now.Add(time.Hour)})
+
+	res, err := client.CallTool(context.Background(), &mcpsdk.CallToolParams{
+		Name: "export_events",
+		Arguments: map[string]any{
+			"format": "json",
+			"from":   now.Add(-time.Hour).Format(time.RFC3339),
+			"to":     now.Add(time.Hour).Format(time.RFC3339),
+		},
+	})
+	if err != nil {
+		t.Fatalf("CallTool: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("tool error: %+v", res.Content)
+	}
+	scBytes, err := json.Marshal(res.StructuredContent)
+	if err != nil {
+		t.Fatalf("marshal StructuredContent: %v", err)
+	}
+	var got struct {
+		Format string `json:"format"`
+		Data   string `json:"data"`
+	}
+	if err := json.Unmarshal(scBytes, &got); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if got.Format != "json" || got.Data == "" {
+		t.Errorf("unexpected payload: %+v", got)
 	}
 }
 
