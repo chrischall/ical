@@ -8,8 +8,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
+	"strings"
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -68,8 +70,26 @@ func (s *Server) SDK() *mcpsdk.Server { return s.sdk }
 // Run starts the stdio transport and blocks until ctx is canceled or stdin
 // closes. The MCP SDK reads from os.Stdin and writes to os.Stdout, so callers
 // must redirect any other stdout writes elsewhere before calling Run.
+//
+// A clean stdin-close (io.EOF, ErrConnectionClosed, or the SDK's internal
+// "server is closing: EOF" sentinel) is treated as a normal exit and returns nil.
 func (s *Server) Run(ctx context.Context) error {
-	return s.sdk.Run(ctx, &mcpsdk.StdioTransport{})
+	err := s.sdk.Run(ctx, &mcpsdk.StdioTransport{})
+	if err == nil {
+		return nil
+	}
+	// Stdin closed cleanly — not an error.
+	if errors.Is(err, io.EOF) || errors.Is(err, mcpsdk.ErrConnectionClosed) {
+		return nil
+	}
+	// The jsonrpc2 layer wraps a clean stdin-close as "server is closing: EOF"
+	// using fmt.Errorf("%w: %v", ErrServerClosing, writeErr) where writeErr is
+	// io.EOF. Since ErrServerClosing is internal to the SDK, we detect it by
+	// checking that the error message ends with ": EOF".
+	if strings.HasSuffix(err.Error(), ": EOF") {
+		return nil
+	}
+	return err
 }
 
 // registerTools is the single point that wires every tool. It is split per

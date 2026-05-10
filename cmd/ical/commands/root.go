@@ -69,7 +69,7 @@ func shouldCheckForUpdate(cmd *cobra.Command) bool {
 
 	// Skip for meta commands
 	name := cmd.Name()
-	if name == "version" || name == "completion" || name == "skills" {
+	if name == "version" || name == "completion" || name == "skills" || name == "mcp" {
 		return false
 	}
 
